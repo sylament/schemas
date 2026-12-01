@@ -1,7 +1,5 @@
 import { Controller } from "@hotwired/stimulus";
-import { uncloak } from "../utils/cloak.js";
-import { resolveLiveHost } from "../utils/live_host.js";
-import { callSchemaComponentMethod } from "../utils/schema_component_method.js";
+import { callSchemaComponentMethod, resolveLiveHost, uncloak } from "@sylament/support";
 
 type LazyLoadedBadge = {
   badge?: unknown;
@@ -46,7 +44,7 @@ export default class extends Controller<HTMLElement> {
     persistId: String,
     queryStringKey: String,
     scrollable: { type: Boolean, default: true },
-    deferredBadges: Boolean,
+    lazyLoadedBadges: Boolean,
   };
 
   declare readonly navTarget: HTMLElement;
@@ -67,7 +65,7 @@ export default class extends Controller<HTMLElement> {
   declare readonly persistIdValue: string;
   declare readonly queryStringKeyValue: string;
   declare readonly scrollableValue: boolean;
-  declare readonly deferredBadgesValue: boolean;
+  declare readonly lazyLoadedBadgesValue: boolean;
 
   #tab: string | null = null;
   #withinDropdownIndex: number | null = null;
@@ -96,7 +94,7 @@ export default class extends Controller<HTMLElement> {
       this.#updateTabsWithinDropdown();
     }
 
-    if (this.deferredBadgesValue) {
+    if (this.lazyLoadedBadgesValue) {
       void this.#loadLazyLoadedBadges(generation);
     }
 
@@ -271,7 +269,7 @@ export default class extends Controller<HTMLElement> {
     const url = new URL(window.location.href);
     url.searchParams.set(this.queryStringKeyValue, this.#tab);
 
-    history.replaceState(null, document.title, url.toString());
+    history.replaceState(history.state, document.title, url.toString());
   }
 
   #storageKey(): string {

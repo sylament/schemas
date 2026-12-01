@@ -5,14 +5,18 @@ declare(strict_types=1);
 namespace Sylament\Schemas;
 
 use Doctrine\Persistence\ManagerRegistry;
+use Sylament\Schemas\Commands\MakeComponentCommand;
 use Sylament\Schemas\State\AssociationReader;
 use Sylament\Schemas\State\PropertyAccessor;
 use Sylament\Schemas\State\RecordTypeReader;
 use Sylament\Schemas\Twig\Extension\SchemaExtension;
 use Sylament\Support\SylamentBundle;
+use Symfony\Bundle\MakerBundle\MakerBundle;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
+use Symfony\Component\DependencyInjection\Loader\Configurator\ServicesConfigurator;
 
+use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 
 class SylamentSchemasBundle extends SylamentBundle
@@ -23,6 +27,23 @@ class SylamentSchemasBundle extends SylamentBundle
     public function loadExtension(array $config, ContainerConfigurator $configurator, ContainerBuilder $container): void
     {
         $this->configureServices($configurator);
+        $this->loadMakers($configurator->services(), $container);
+    }
+
+    /**
+     * The maker extends MakerBundle's `AbstractMaker`, so it is a service only in a kernel that runs MakerBundle, which
+     * a dev-only package leaves out of `prod`.
+     */
+    private function loadMakers(ServicesConfigurator $services, ContainerBuilder $container): void
+    {
+        if (! $this->hasKernelBundle($container, MakerBundle::class)) {
+            return;
+        }
+
+        $services
+            ->set('sylament_schemas.make_component_command', MakeComponentCommand::class)
+                ->args(['$templatesDirectory' => param('twig.default_path')])
+                ->tag('maker.command');
     }
 
     public function prependExtension(ContainerConfigurator $configurator, ContainerBuilder $container): void
@@ -61,8 +82,8 @@ class SylamentSchemasBundle extends SylamentBundle
             ->autowire()
             ->alias(PropertyAccessor::class, 'sylament_schemas.property_accessor');
 
-        // Not autowired: `PropertyTypeExtractorInterface` is only a service once the application
-        // enables `framework.property_info`, and the chained extractor it aliases reads PHPDoc
+        // Not autowired: `PropertyTypeExtractorInterface` is only a service while the application's
+        // `PropertyInfoBundle` is enabled, and the chained extractor it aliases reads PHPDoc
         // ahead of the mutator. Leaving the argument unset pins the reflection-only extractor.
         $services
             ->set('sylament_schemas.record_type_reader', RecordTypeReader::class)

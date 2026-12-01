@@ -10,6 +10,7 @@ use LogicException;
 use Sylament\Schemas\Components\Component;
 use Sylament\Schemas\Components\Concerns\HasLabel;
 use Sylament\Schemas\Components\Wizard;
+use Sylament\Support\Twig\Template;
 use Symfony\Component\String\Slugger\AsciiSlugger;
 use Symfony\Contracts\Translation\TranslatableInterface;
 use Twig\Markup;
@@ -20,7 +21,7 @@ class Step extends Component
 {
     use HasLabel;
 
-    protected string|Closure|null $template = '@SylamentSchemas/partials/Step/index.html.twig';
+    protected string $template = '@SylamentSchemas/partials/Step/index.html.twig';
 
     protected ?Closure $afterValidation = null;
 
@@ -28,9 +29,9 @@ class Step extends Component
 
     protected string|TranslatableInterface|Closure|null $description = null;
 
-    protected string|BackedEnum|Markup|Closure|null $icon = null;
+    protected string|BackedEnum|Markup|Template|Closure|null $icon = null;
 
-    protected string|BackedEnum|Markup|Closure|null $completedIcon = null;
+    protected string|BackedEnum|Markup|Template|Closure|null $completedIcon = null;
 
     public static function make(string|TranslatableInterface $label): static
     {
@@ -76,14 +77,14 @@ class Step extends Component
         return $this;
     }
 
-    public function icon(string|BackedEnum|Markup|Closure|null $icon): static
+    public function icon(string|BackedEnum|Markup|Template|Closure|null $icon): static
     {
         $this->icon = $icon;
 
         return $this;
     }
 
-    public function completedIcon(string|BackedEnum|Markup|Closure|null $icon): static
+    public function completedIcon(string|BackedEnum|Markup|Template|Closure|null $icon): static
     {
         $this->completedIcon = $icon;
 
@@ -109,12 +110,12 @@ class Step extends Component
 
     public function getIcon(): string|BackedEnum|Markup|null
     {
-        return $this->evaluate($this->icon);
+        return $this->renderTemplate($this->evaluate($this->icon));
     }
 
     public function getCompletedIcon(): string|BackedEnum|Markup|null
     {
-        return $this->evaluate($this->completedIcon);
+        return $this->renderTemplate($this->evaluate($this->completedIcon));
     }
 
     /**
@@ -141,7 +142,7 @@ class Step extends Component
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array<array-key, mixed>
      */
     public function getExtraTemplateData(): array
     {
@@ -152,6 +153,7 @@ class Step extends Component
         $hasHeaderReference = filled($id) && !$wizard->isHeaderHidden();
 
         return [
+            ...parent::getExtraTemplateData(),
             'stepKey' => $this->getKey(),
             'stepId' => $id,
             'isActive' => $wizard->getStartStepKey() === $this->getKey(),

@@ -11,6 +11,7 @@ use Sylament\Support\Components\Concerns\HasFontFamily;
 use Sylament\Support\Components\Concerns\HasWeight;
 use Sylament\Support\Enums\Size;
 use Sylament\Support\Enums\TextSize;
+use Sylament\Support\Twig\Template;
 use Symfony\Contracts\Translation\TranslatableInterface;
 use Twig\Markup;
 
@@ -22,13 +23,13 @@ class Text extends Component
     use HasFontFamily;
     use HasWeight;
 
-    protected string|Closure|null $template = '@SylamentSchemas/partials/Text/index.html.twig';
+    protected string $template = '@SylamentSchemas/partials/Text/index.html.twig';
 
-    protected string|Markup|TranslatableInterface|Closure|null $content = null;
+    protected string|Markup|Template|TranslatableInterface|Closure|null $content = null;
 
     protected TextSize|Size|string|Closure|null $size = null;
 
-    public static function make(string|Markup|TranslatableInterface|Closure|null $content): static
+    public static function make(string|Markup|Template|TranslatableInterface|Closure|null $content): static
     {
         $text = static::newInstance();
 
@@ -39,7 +40,7 @@ class Text extends Component
         return $text;
     }
 
-    public function content(string|Markup|TranslatableInterface|Closure|null $content): static
+    public function content(string|Markup|Template|TranslatableInterface|Closure|null $content): static
     {
         $this->content = $content;
 
@@ -48,7 +49,7 @@ class Text extends Component
 
     public function getContent(): string|Markup|null
     {
-        return $this->translateText($this->evaluate($this->content));
+        return $this->translateText($this->renderTemplate($this->evaluate($this->content)));
     }
 
     public function size(TextSize|Size|string|Closure|null $size): static

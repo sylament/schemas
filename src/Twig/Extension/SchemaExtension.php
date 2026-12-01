@@ -12,6 +12,9 @@ use Twig\Extension\AbstractExtension;
 use Twig\Markup;
 use Twig\TwigFunction;
 
+/**
+ * @internal
+ */
 class SchemaExtension extends AbstractExtension
 {
     public function __construct(
@@ -25,7 +28,7 @@ class SchemaExtension extends AbstractExtension
     public function getFunctions(): array
     {
         return [
-            new TwigFunction('renderSchema', $this->renderSchema(...), [
+            new TwigFunction('sy_render_schema', $this->renderSchema(...), [
                 'needs_environment' => true,
                 'needs_context' => true,
             ]),

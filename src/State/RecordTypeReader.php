@@ -16,6 +16,9 @@ use Symfony\Component\TypeInfo\Type\NullableType;
 use Symfony\Component\TypeInfo\Type\ObjectType;
 use Traversable;
 
+/**
+ * @internal
+ */
 final readonly class RecordTypeReader
 {
     private PropertyTypeExtractorInterface $extractor;
@@ -74,6 +77,8 @@ final readonly class RecordTypeReader
     }
 
     /**
+     * @param Type<mixed> $type
+     *
      * @return class-string|null
      */
     private function resolveObjectClass(Type $type): ?string
@@ -95,11 +100,17 @@ final readonly class RecordTypeReader
         return new ReflectionClass($className)->isInstantiable() ? $className : null;
     }
 
+    /**
+     * @param Type<mixed> $type
+     */
     private function isCollection(Type $type): bool
     {
         return $type instanceof CollectionType || $this->isObjectCollection($type);
     }
 
+    /**
+     * @param Type<mixed> $type
+     */
     private function isObjectCollection(Type $type): bool
     {
         if ($type instanceof ObjectType) {

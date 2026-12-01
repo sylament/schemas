@@ -14,6 +14,7 @@ use Sylament\Schemas\Components\Concerns\Cloneable;
 use Sylament\Schemas\Components\Concerns\HasActions;
 use Sylament\Schemas\Components\Concerns\HasChildComponents;
 use Sylament\Schemas\Components\Concerns\HasColumns;
+use Sylament\Schemas\Components\Concerns\HasFieldWrapper;
 use Sylament\Schemas\Components\Concerns\HasGap;
 use Sylament\Schemas\Components\Concerns\HasHeadings;
 use Sylament\Schemas\Components\Concerns\HasId;
@@ -46,6 +47,7 @@ class Component extends ViewComponent
     use HasChildComponents;
     use HasColumns;
     use HasExtraAttributes;
+    use HasFieldWrapper;
     use HasGap;
     use HasHeadings;
     use HasId;
@@ -56,6 +58,19 @@ class Component extends ViewComponent
 
     protected string $evaluationIdentifier = 'component';
 
+    /**
+     * @return array<array-key, mixed>
+     */
+    public function getExtraTemplateData(): array
+    {
+        return [
+            ...parent::getExtraTemplateData(),
+            'get' => $this->makeGetUtility(),
+            'operation' => isset($this->container) ? $this->container->getOperationOrNull() : null,
+            'record' => $this->getRecord(),
+        ];
+    }
+
     protected function resolveDefaultClosureDependencyForEvaluationByName(string $parameterName): ?ClosureParameter
     {
         return match ($parameterName) {
@@ -64,6 +79,7 @@ class Component extends ViewComponent
             'state' => ClosureParameter::make($this->getState()),
             'rawState' => ClosureParameter::make($this->getRawState()),
             'liveComponent' => ClosureParameter::make($this->getLiveComponent()),
+            'parentRepeaterItemIndex' => ClosureParameter::make($this->getParentRepeaterItemIndex()),
             'record' => ClosureParameter::make($this->getRecord()),
             'context', 'operation' => isset($this->container)
                 ? ClosureParameter::make($this->getContainer()->getOperation())

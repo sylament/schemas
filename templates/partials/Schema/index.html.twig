@@ -3,11 +3,11 @@
 
 {% set rootController = 'sylament--schemas--schema' %}
 {% set rootStimulus = component.isRoot and component.getLiveComponentOrNull ? stimulus_controller(rootController, {schemaKey: component.getKey})
-    |stimulus_action(rootController, 'onValidationError', 'form-validation-error@window')
-    |stimulus_action(rootController, 'onStateReset', 'reset-schema-component-state@window') : null %}
+    |stimulus_action(rootController, 'onValidationError', 'sy:form-validation-error@window')
+    |stimulus_action(rootController, 'onStateReset', 'sy:reset-schema-component-state@window') : null %}
 
 <div
-        {{ attrs({
+        {{ sy_attrs({
             class: [
                 'sy sy-sc',
                 isInline ? 'sy-inline' : null,
@@ -17,18 +17,18 @@
                     'sy-sc-dense': component.isDense,
                 },
             ],
-        }, isInline ? null : grid(component.getColumns), component.getExtraAttributes, rootStimulus) }}
+        }, isInline ? null : sy_grid(component.getColumns), component.getExtraAttributes, rootStimulus) }}
 >
     {% for childComponent in visibleChildren %}
         {% if childComponent.isAction %}
-            <div class="sy-sc-action">{{ renderComponent(childComponent.component) }}</div>
+            <div class="sy-sc-action">{{ sy_render_component(childComponent.component) }}</div>
         {% else %}
-            <div {{ attrs(
-                isInline ? null : gridColumn(childComponent.component.getColumnSpan, childComponent.component.getColumnStart, childComponent.component.getColumnOrder),
+            <div {{ sy_attrs(
+                isInline ? null : sy_grid_column(childComponent.component.getColumnSpan, childComponent.component.getColumnStart, childComponent.component.getColumnOrder),
                 isInline and childComponent.component.canGrow(false) ? {class: ['sy-growable']} : null,
             ) }}>
                 <div class="sy-sc-component">
-                    {{ renderComponent(childComponent.component) }}
+                    {{ sy_render_component(childComponent.component) }}
                 </div>
             </div>
         {% endif %}

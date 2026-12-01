@@ -13,6 +13,7 @@ use Sylament\Support\Components\Attributes\Exposed;
 use Sylament\Support\Components\Concerns\CanBeContained;
 use Sylament\Support\Enums\IconPosition;
 use Sylament\Support\Exceptions\Halt;
+use Sylament\Support\Twig\Template;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\String\Slugger\AsciiSlugger;
 use Symfony\Component\Translation\TranslatableMessage;
@@ -28,11 +29,11 @@ class Wizard extends Component
     use CanBeContained;
     use HasLabel;
 
-    protected string|Closure|null $template = '@SylamentSchemas/partials/Wizard/index.html.twig';
+    protected string $template = '@SylamentSchemas/partials/Wizard/index.html.twig';
 
-    protected string|Markup|TranslatableInterface|Action|Closure|null $cancelAction = null;
+    protected string|Markup|Template|TranslatableInterface|Action|Closure|null $cancelAction = null;
 
-    protected string|Markup|TranslatableInterface|Action|Closure|null $submitAction = null;
+    protected string|Markup|Template|TranslatableInterface|Action|Closure|null $submitAction = null;
 
     protected bool|Closure $isSkippable = false;
 
@@ -80,11 +81,9 @@ class Wizard extends Component
 
             $label = $component->getLabel();
 
-            if (blank($label)) {
-                return $suffix;
-            }
+            $key = blank($label) ? $suffix : new AsciiSlugger()->slug((string) $label)->lower()->toString() . '::' . $suffix;
 
-            return new AsciiSlugger()->slug((string) $label)->lower()->toString() . '::' . $suffix;
+            return $component->getKeyNotTakenByAnEarlierWizard($key);
         }, isInheritable: false);
 
         $this->registerActions([
@@ -118,7 +117,7 @@ class Wizard extends Component
             }
         }
 
-        $this->getLiveComponent()->dispatchBrowserEvent('next-wizard-step', ['key' => $this->getKey()]);
+        $this->getLiveComponent()->dispatchBrowserEvent('sy:next-wizard-step', ['key' => $this->getKey()]);
     }
 
     #[Exposed]
@@ -140,7 +139,7 @@ class Wizard extends Component
 
             $this->currentStepIndex($index);
 
-            $this->getLiveComponent()->dispatchBrowserEvent('go-to-wizard-step', [
+            $this->getLiveComponent()->dispatchBrowserEvent('sy:go-to-wizard-step', [
                 'key' => $this->getKey(),
                 'step' => $step,
             ]);
@@ -216,14 +215,14 @@ class Wizard extends Component
         return $this;
     }
 
-    public function cancelAction(string|Markup|TranslatableInterface|Action|Closure|null $action): static
+    public function cancelAction(string|Markup|Template|TranslatableInterface|Action|Closure|null $action): static
     {
         $this->cancelAction = $action;
 
         return $this;
     }
 
-    public function submitAction(string|Markup|TranslatableInterface|Action|Closure|null $action): static
+    public function submitAction(string|Markup|Template|TranslatableInterface|Action|Closure|null $action): static
     {
         $this->submitAction = $action;
 
@@ -338,7 +337,7 @@ class Wizard extends Component
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array<array-key, mixed>
      */
     public function getExtraTemplateData(): array
     {
@@ -346,6 +345,7 @@ class Wizard extends Component
         $submitAction = $this->getSubmitAction();
 
         return [
+            ...parent::getExtraTemplateData(),
             'steps' => $this->getSteps(),
             'startStep' => $this->getStartStep(),
             'wizardKey' => $this->getKey(),
@@ -365,9 +365,59 @@ class Wizard extends Component
         ];
     }
 
-    private function translateSlot(string|Markup|TranslatableInterface|Action|null $slot): string|Markup|Action|null
+    /**
+     * The key itself when no wizard before this one holds it, or else the first `{key}-{n}`
+     * none holds, so a request, an event and an id each name one wizard. "Before" is read up
+     * this wizard's ancestors: the components before each in its container, everything under
+     * them, and each ancestor wizard; an ancestor's other child schemas are not searched.
+     */
+    private function getKeyNotTakenByAnEarlierWizard(string $key): string
     {
-        return $slot instanceof Action ? $slot : $this->translateText($slot);
+        $takenKeys = [];
+        $component = $this;
+
+        do {
+            $container = $component->getContainer();
+
+            foreach ($container->getComponents(withActions: false) as $sibling) {
+                if ($sibling === $component) {
+                    break;
+                }
+
+                if ($sibling instanceof self) {
+                    $takenKeys[] = $sibling->getKey();
+                }
+
+                foreach ($sibling->getChildSchemas() as $childSchema) {
+                    foreach ($childSchema->getFlatComponents(withActions: false) as $descendant) {
+                        if ($descendant instanceof self) {
+                            $takenKeys[] = $descendant->getKey();
+                        }
+                    }
+                }
+            }
+
+            $component = $container->getParentComponent();
+
+            if ($component instanceof self) {
+                $takenKeys[] = $component->getKey();
+            }
+        } while ($component instanceof Component);
+
+        $containerInheritanceKey = $this->getContainer()->getInheritanceKey();
+        $absolute = static fn (string $key): string => filled($containerInheritanceKey) ? "{$containerInheritanceKey}.{$key}" : $key;
+        $candidate = $key;
+
+        for ($ordinal = 2; in_array($absolute($candidate), $takenKeys, strict: true); $ordinal++) {
+            $candidate = "{$key}-{$ordinal}";
+        }
+
+        return $candidate;
+    }
+
+    private function translateSlot(string|Markup|Template|TranslatableInterface|Action|null $slot): string|Markup|Action|null
+    {
+        return $slot instanceof Action ? $slot : $this->translateText($this->renderTemplate($slot));
     }
 
     /**

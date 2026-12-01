@@ -13,6 +13,7 @@ use Sylament\Support\Components\Concerns\HasAlignment;
 use Sylament\Support\Components\Concerns\HasFromBreakpoint;
 use Sylament\Support\Components\Concerns\HasVerticalAlignment;
 use Sylament\Support\Enums\VerticalAlignment;
+use Sylament\Support\Twig\Template;
 use Symfony\Contracts\Translation\TranslatableInterface;
 use Twig\Markup;
 
@@ -23,10 +24,10 @@ class Flex extends Component implements CanEntangleWithSingularRelationships
     use HasFromBreakpoint;
     use HasVerticalAlignment;
 
-    protected string|Closure|null $template = '@SylamentSchemas/partials/Flex/index.html.twig';
+    protected string $template = '@SylamentSchemas/partials/Flex/index.html.twig';
 
     /**
-     * @param array<Component|Action|ActionGroup|string|Markup|TranslatableInterface>|Closure $schema
+     * @param array<Component|Action|ActionGroup|string|Markup|Template|TranslatableInterface>|Closure $schema
      */
     public static function make(array|Closure $schema): static
     {
@@ -40,7 +41,7 @@ class Flex extends Component implements CanEntangleWithSingularRelationships
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array<array-key, mixed>
      */
     public function getExtraTemplateData(): array
     {
@@ -56,6 +57,7 @@ class Flex extends Component implements CanEntangleWithSingularRelationships
         }
 
         return [
+            ...parent::getExtraTemplateData(),
             'children' => $children,
             'fromBreakpoint' => $this->getFromBreakpoint() ?? 'default',
             'verticalAlignmentClass' => $verticalAlignment instanceof VerticalAlignment

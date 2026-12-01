@@ -9,6 +9,7 @@ use LogicException;
 use Sylament\Schemas\Components\Concerns\CanPersistTab;
 use Sylament\Schemas\Components\Concerns\HasLabel;
 use Sylament\Schemas\Components\Tabs\Tab;
+use Sylament\Schemas\Contracts\HasRenderHookScopes;
 use Sylament\Schemas\Contracts\InteractsWithSchemas;
 use Sylament\Schemas\Schema;
 use Sylament\Support\Colors\ColorManager;
@@ -18,6 +19,7 @@ use Sylament\Support\Components\Concerns\CanBeContained;
 use Sylament\Support\Enums\IconPosition;
 use Sylament\Support\Enums\IconSize;
 use Sylament\Support\Twig\Extension\IconExtension;
+use Sylament\Support\Twig\Template;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\String\Slugger\AsciiSlugger;
 use Symfony\Contracts\Service\Attribute\Required;
@@ -33,11 +35,21 @@ class Tabs extends Component
     use CanPersistTab;
     use HasLabel;
 
-    protected string|Closure|null $template = '@SylamentSchemas/partials/Tabs/index.html.twig';
+    protected string $template = '@SylamentSchemas/partials/Tabs/index.html.twig';
 
     protected int|Closure $activeTab = 1;
 
     protected string|Closure|null $tabQueryStringKey = null;
+
+    /**
+     * @var array<string>
+     */
+    protected array $startRenderHooks = [];
+
+    /**
+     * @var array<string>
+     */
+    protected array $endRenderHooks = [];
 
     protected string|Closure|null $liveComponentProperty = null;
 
@@ -45,13 +57,22 @@ class Tabs extends Component
 
     protected bool|Closure $isVertical = false;
 
+    /**
+     * @internal the service `setEvaluationServices()` injects
+     */
     protected ?IconExtension $icons = null;
 
+    /**
+     * @internal the service `setEvaluationServices()` injects
+     */
     protected ?ColorManager $colors = null;
 
+    /**
+     * @internal the service `setEvaluationServices()` injects
+     */
     protected ?RequestStack $requestStack = null;
 
-    public static function make(string|Markup|TranslatableInterface|Closure|null $label = null): static
+    public static function make(string|Markup|Template|TranslatableInterface|Closure|null $label = null): static
     {
         $tabs = static::newInstance();
 
@@ -119,6 +140,56 @@ class Tabs extends Component
     public function isTabPersistedInQueryString(): bool
     {
         return filled($this->getTabQueryStringKey());
+    }
+
+    /**
+     * @param array<string> $hooks
+     */
+    public function startRenderHooks(array $hooks): static
+    {
+        $this->startRenderHooks = $hooks;
+
+        return $this;
+    }
+
+    /**
+     * @param array<string> $hooks
+     */
+    public function endRenderHooks(array $hooks): static
+    {
+        $this->endRenderHooks = $hooks;
+
+        return $this;
+    }
+
+    /**
+     * @return array<string>
+     */
+    public function getStartRenderHooks(): array
+    {
+        return $this->startRenderHooks;
+    }
+
+    /**
+     * @return array<string>
+     */
+    public function getEndRenderHooks(): array
+    {
+        return $this->endRenderHooks;
+    }
+
+    /**
+     * @return array<string>
+     */
+    public function getRenderHookScopes(): array
+    {
+        $liveComponent = $this->getLiveComponentOrNull();
+
+        if (!$liveComponent instanceof HasRenderHookScopes) {
+            return [];
+        }
+
+        return $liveComponent->getRenderHookScopes();
     }
 
     public function liveComponentProperty(string|Closure|null $property): static
@@ -282,13 +353,14 @@ class Tabs extends Component
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array<array-key, mixed>
      */
     public function getExtraTemplateData(): array
     {
         $liveComponent = $this->getLiveComponentOrNull();
 
         return [
+            ...parent::getExtraTemplateData(),
             'tabs' => $this->getTabs(),
             'activeTab' => $this->getActiveTab(),
             'activeTabKey' => $this->getActiveTabKey(),

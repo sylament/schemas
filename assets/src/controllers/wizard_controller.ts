@@ -1,7 +1,6 @@
 import { Controller } from "@hotwired/stimulus";
+import { callSchemaComponentMethod, resolveLiveHost } from "@sylament/support";
 import type { Component } from "@symfony/ux-live-component";
-import { resolveLiveHost } from "../utils/live_host.js";
-import { callSchemaComponentMethod } from "../utils/schema_component_method.js";
 
 const ACTIVE_CLASS = "sy-active";
 const COMPLETED_CLASS = "sy-completed";
@@ -95,7 +94,7 @@ export default class extends Controller<HTMLElement> {
 
   /**
    * Ask the host to validate the current step and advance: it answers with the
-   * `next-wizard-step` browser event this controller listens for, or with a validation error —
+   * `sy:next-wizard-step` browser event this controller listens for, or with a validation error —
    * which rejects the call and leaves the wizard where it is.
    */
   async requestNextStep(): Promise<void> {
@@ -126,7 +125,16 @@ export default class extends Controller<HTMLElement> {
     }
   }
 
+  /**
+   * Advance on the event the host answered `requestNextStep()` with: the host dispatches it on its
+   * own element, so the target tells this wizard's host from another one's whose wizard shares
+   * the key.
+   */
   onNextStepEvent(event: CustomEvent<{ key?: unknown }>): void {
+    if (event.target !== this.element.closest('[data-controller~="live"]')) {
+      return;
+    }
+
     if (event.detail?.key !== this.keyValue) {
       return;
     }
@@ -134,7 +142,15 @@ export default class extends Controller<HTMLElement> {
     this.#goToNextStep();
   }
 
+  /**
+   * Go to the step a server-side `goToStep()` named, on an event the host dispatches on its own
+   * element, as `onNextStepEvent()` does.
+   */
   onGoToStepEvent(event: CustomEvent<{ key?: unknown; step?: unknown }>): void {
+    if (event.target !== this.element.closest('[data-controller~="live"]')) {
+      return;
+    }
+
     const step = event.detail?.step;
 
     if (event.detail?.key !== this.keyValue || typeof step !== "string") {
@@ -380,7 +396,7 @@ export default class extends Controller<HTMLElement> {
     const url = new URL(window.location.href);
     url.searchParams.set(this.queryStringKeyValue, this.#step);
 
-    history.replaceState(null, document.title, url.toString());
+    history.replaceState(history.state, document.title, url.toString());
   }
 
   #autofocus(respectCurrentFocus = false): void {

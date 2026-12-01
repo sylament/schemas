@@ -1,7 +1,5 @@
 import { Controller } from "@hotwired/stimulus";
-import { uncloak } from "../utils/cloak.js";
-import { resolveLiveHost } from "../utils/live_host.js";
-import { callSchemaComponentMethod } from "../utils/schema_component_method.js";
+import { callSchemaComponentMethod, resolveLiveHost, uncloak } from "@sylament/support";
 const ACTIVE_CLASS = "sy-active";
 const SELECTED_CLASS = "sy-selected";
 const INVISIBLE_CLASS = "sy-invisible";
@@ -27,7 +25,7 @@ class tabs_controller_default extends Controller {
     persistId: String,
     queryStringKey: String,
     scrollable: { type: Boolean, default: true },
-    deferredBadges: Boolean
+    lazyLoadedBadges: Boolean
   };
   #tab = null;
   #withinDropdownIndex = null;
@@ -47,7 +45,7 @@ class tabs_controller_default extends Controller {
     if (!this.scrollableValue) {
       this.#updateTabsWithinDropdown();
     }
-    if (this.deferredBadgesValue) {
+    if (this.lazyLoadedBadgesValue) {
       void this.#loadLazyLoadedBadges(generation);
     }
     this.#connected = true;
@@ -178,7 +176,7 @@ class tabs_controller_default extends Controller {
     }
     const url = new URL(window.location.href);
     url.searchParams.set(this.queryStringKeyValue, this.#tab);
-    history.replaceState(null, document.title, url.toString());
+    history.replaceState(history.state, document.title, url.toString());
   }
   #storageKey() {
     return `tabs-${this.persistIdValue}`;
