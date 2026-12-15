@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Sylament\Schemas\Query;
 
+use Doctrine\DBAL\Platforms\DB2Platform;
+use Doctrine\DBAL\Platforms\OraclePlatform;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\DBAL\Types\GuidType;
 use Doctrine\DBAL\Types\StringType;
@@ -21,21 +23,29 @@ final class SearchConstraint
      */
     public static function like(QueryBuilder $query, string $path, string $search, ?bool $forceCaseInsensitive, ?string $class = null): Comparison
     {
-        $isPostgreSql = $query->getEntityManager()->getConnection()->getDatabasePlatform() instanceof PostgreSQLPlatform;
+        $platform = $query->getEntityManager()->getConnection()->getDatabasePlatform();
+        $isPostgreSql = $platform instanceof PostgreSQLPlatform;
         $caseInsensitive = $forceCaseInsensitive ?? $isPostgreSql;
         $operand = $isPostgreSql && self::holdsNoCharacterData($query, $path, $class) ? "CONCAT({$path}, '')" : $path;
 
         $parameter = 'sylament_search_' . count($query->getParameters());
+        $escapes = ['!' => '!!', '[' => '![', '%' => '!%', '_' => '!_'];
 
-        if ($caseInsensitive) {
-            $query->setParameter($parameter, '%' . mb_strtolower($search) . '%');
-
-            return $query->expr()->like("LOWER({$operand})", ":{$parameter}");
+        if ($platform instanceof OraclePlatform || $platform instanceof DB2Platform) {
+            unset($escapes['[']);
         }
 
-        $query->setParameter($parameter, '%' . $search . '%');
+        $escaped = strtr($search, $escapes);
 
-        return $query->expr()->like($operand, ":{$parameter}");
+        if ($caseInsensitive) {
+            $query->setParameter($parameter, '%' . mb_strtolower($escaped) . '%');
+
+            return $query->expr()->like("LOWER({$operand})", ":{$parameter} ESCAPE '!'");
+        }
+
+        $query->setParameter($parameter, '%' . $escaped . '%');
+
+        return $query->expr()->like($operand, ":{$parameter} ESCAPE '!'");
     }
 
     /**
