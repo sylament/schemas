@@ -9,6 +9,7 @@ use Sylament\Actions\Action;
 use Sylament\Actions\ActionGroup;
 use Sylament\Schemas\Components\Contracts\HasAffixActions;
 use Sylament\Schemas\Components\Contracts\HasExtraItemActions;
+use WeakMap;
 
 use function Sylament\Support\blank;
 use function Sylament\Support\wrap;
@@ -59,7 +60,10 @@ trait HasActions
         $actions = $this->getActions();
 
         if (blank($name)) {
-            return $this->action;
+            // The prepared action is a clone where the action was already bound to another component.
+            return $this->action instanceof Action
+                ? ($actions[$this->action->getName()] ?? $this->prepareAction($this->action))
+                : null;
         }
 
         $modalActionNames = [];
@@ -154,12 +158,52 @@ trait HasActions
 
     public function prepareAction(Action $action): Action
     {
+        if (($action->getBoundSchemaComponent() ?? $this) !== $this) {
+            $action = $action->getClone();
+        }
+
         return $action->schemaComponent($this);
     }
 
     public function prepareActionGroup(ActionGroup $group): ActionGroup
     {
+        if (($group->getBoundSchemaComponent() ?? $this) !== $this) {
+            $group = $group->getClone();
+        }
+
         return $group->schemaComponent($this);
+    }
+
+    protected function cloneActions(): void
+    {
+        /** @var WeakMap<Action|ActionGroup, Action|ActionGroup> $clones */
+        $clones = new WeakMap();
+
+        $cloneEntry = static fn(mixed $entry): mixed => $entry instanceof Action || $entry instanceof ActionGroup
+            ? $clones[$entry] ??= $entry->getClone()
+            : $entry;
+        $cloneAction = static function (Action|Closure $action) use ($cloneEntry): Action|Closure {
+            $clone = $cloneEntry($action);
+
+            return $clone instanceof Action || $clone instanceof Closure ? $clone : $action;
+        };
+
+        $this->actions = array_map($cloneAction, $this->actions);
+        $mainAction = $cloneEntry($this->action);
+        $this->action = $mainAction instanceof Action ? $mainAction : null;
+        $this->cachedActions = null;
+
+        foreach (['prefixActions', 'suffixActions', 'hintActions', 'extraItemActions', 'headerActions', 'footerActions'] as $property) {
+            if (property_exists($this, $property) && is_array($this->{$property})) {
+                $this->{$property} = array_map($cloneEntry, $this->{$property});
+            }
+        }
+
+        foreach (['cachedPrefixActions', 'cachedSuffixActions', 'cachedExtraItemActions'] as $property) {
+            if (property_exists($this, $property)) {
+                $this->{$property} = null;
+            }
+        }
     }
 
     public function hasAction(string $name): bool
